@@ -151,6 +151,9 @@ public:
 
   void complete(Activity::State state)
   {
+    if (state_ == state)
+      return;
+
     // Ensure that the current activity remains alive until the end of the function, even if its last reference is
     // released by the on_completion() callbacks.
     ActivityPtr keepalive(this);
