@@ -144,16 +144,23 @@ TEST_CASE("Activity lifecycle: io activities")
   BEGIN_SECTION("read stopped in middle")
   {
     XBT_INFO("Launch an read(5s), and turn off its disk after 2 secs");
-    auto disk = all_hosts[0]->get_disks().front();
-    sg4::ActorPtr io_read5 = all_hosts[0]->add_actor("io_read_restarted", [disk]() {
-          assert_exit(false, 2);
-          REQUIRE_STORAGE_FAILURE({ disk->read(500000000); });
-        });
+    auto disk    = all_hosts[0]->get_disks().front();
+    int failures = 0;
+    sg4::ActorPtr io_read5 = all_hosts[0]->add_actor("io_read_restarted", [disk, &failures]() {
+      assert_exit(false, 2);
+      auto read = disk->read_async(500000000);
+      read->on_this_completion_cb([&failures](const sg4::Io& io) {
+        if (io.is_failed())
+          ++failures;
+      });
+      REQUIRE_STORAGE_FAILURE({ read->wait(); });
+    });
 
     sg4::this_actor::sleep_for(2);
     disk->turn_off();
     sg4::this_actor::sleep_for(1);
     disk->turn_on();
+    REQUIRE(failures == 1);
     END_SECTION;
   }
 

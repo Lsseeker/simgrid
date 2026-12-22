@@ -17,6 +17,30 @@ static sg4::ExecPtr create_exec(double duration)
   return sg4::this_actor::exec_async(speed * duration);
 }
 
+TEST_CASE("Observing a completed execution does not repeat its completion signal")
+{
+  int completions = 0;
+  auto exec       = create_exec(1);
+  exec->on_this_completion_cb([&completions](const sg4::Exec&) { ++completions; });
+
+  SECTION("wait twice")
+  {
+    exec->wait();
+    REQUIRE(completions == 1);
+    exec->wait();
+  }
+  SECTION("retrieve a completed execution from a set")
+  {
+    sg4::ActivitySet pending;
+    pending.push(exec);
+    pending.wait_all();
+    REQUIRE(completions == 1);
+    REQUIRE(pending.test_any() == exec);
+    REQUIRE(pending.empty());
+  }
+  REQUIRE(completions == 1);
+}
+
 // TODO: check other kinds of activities too (Io, Comm, ...)
 
 //========== Testers: test the completion of an activity
